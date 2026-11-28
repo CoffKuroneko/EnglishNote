@@ -1,0 +1,305 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport"
+      content="width=device-width, initial-scale=1">
+<title>My English Notes</title>
+<link rel="stylesheet"
+          href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body>
+<main>
+
+<h1>My English Notes</h1>
+<div class="subtitle">
+    Collect words that stay with you.
+</div>
+
+<div class="card">
+    <details>
+        <summary>CSV管理</summary>
+
+        <p>
+            <a class="button secondary"
+                href="{{ url_for('export_csv') }}">
+                CSV書き出し
+            </a>
+        </p>
+
+        <form method="post"
+            enctype="multipart/form-data"
+            action="{{ url_for('import_csv') }}">
+
+            <input type="file" name="file"
+                accept=".csv,text/csv" required>
+
+            <button type="submit">CSV読み込み</button>
+        </form>
+    </details>
+</div>
+
+{% for message in get_flashed_messages() %}
+<div class="message">{{ message }}</div>
+{% endfor %}
+
+<div class="card">
+    <h3 style="margin-top: 0;">英文を追加</h3>
+
+    <form action="{{ url_for('add') }}" method="post">
+        <textarea name="sentence"
+            placeholder="英文" required></textarea>
+
+        <textarea name="translation"
+            placeholder="日本語訳"></textarea>
+
+        <textarea name="memo"
+            placeholder="メモ・文法・出典など"></textarea>
+
+        <button type="submit">登録</button>
+    </form>
+</div>
+<div style="display: flex; gap: 8px; margin-bottom: 12px;">
+    <button type="button"
+            onclick="setAllNotes(true)">
+        詳細表示
+    </button>
+
+    <button type="button"
+            onclick="setAllNotes(false)">
+        簡易表示
+    </button>
+</div>
+<form class="search" method="get">
+    <input type="search" name="q"
+        value="{{ q }}" placeholder="英文・日本語・メモを検索">
+    <button type="submit">検索</button>
+    {% if q %}
+    <a class="button secondary"
+       href="{{ url_for('index') }}">解除</a>
+    {% endif %}
+</form>
+
+<p class="subtitle">
+    全 {{ total }} 件
+
+    {% if q %}
+        ／ 検索結果 {{ filtered_total }} 件
+    {% endif %}
+
+    {% if filtered_total > 0 %}
+        ／ {{ (page - 1) * per_page + 1 }}〜
+        {{ [page * per_page, filtered_total]|min }} 件を表示
+    {% endif %}
+</p>
+
+{% for note in notes %}
+<details class="card note-details" id="note-{{ note.id }}">
+
+    <summary class="sentence">
+        {{ note.sentence }}
+    </summary>
+
+    <div class="date" style="margin-top: 12px;">
+        {{ note.created_at }}
+    </div>
+
+    {% if note.translation %}
+    <div class="translation">{{ note.translation }}</div>
+    {% endif %}
+
+    {% if note.memo %}
+    <div class="memo">{{ note.memo }}</div>
+    {% endif %}
+
+    <div class="actions">
+
+        <button type="button" class="secondary"
+            onclick="speak(this)"
+            data-sentence="{{ note.sentence }}">
+            🔊 再生
+        </button>
+
+        <button type="button" class="secondary"
+            onclick="toggleEdit({{ note.id }})">
+            編集
+        </button>
+
+        <form method="post"
+            action="{{ url_for('delete', note_id=note.id) }}"
+            onsubmit="return confirm('削除しますか？')">
+
+            <input type="hidden" name="q" value="{{ q }}">
+            <input type="hidden" name="page" value="{{ page }}">
+            <button class="danger">削除</button>
+        </form>
+
+    </div>
+
+    <div id="edit-{{ note.id }}" hidden>
+        <form method="post"
+            action="{{ url_for('edit', note_id=note.id) }}">
+
+            <input type="hidden" name="q" value="{{ q }}">
+            <input type="hidden" name="page" value="{{ page }}">
+
+            <textarea name="sentence"
+                required>{{ note.sentence }}</textarea>
+
+            <textarea name="translation">{{ note.translation }}</textarea>
+
+            <textarea name="memo">{{ note.memo }}</textarea>
+
+            <button type="submit">保存</button>
+
+            <button type="button" class="secondary"
+                onclick="toggleEdit({{ note.id }})">
+                キャンセル
+            </button>
+        </form>
+    </div>
+
+</details>
+{% else %}
+<div class="empty">英文がまだありません。</div>
+{% endfor %}
+
+{% if total_pages > 1 %}
+<nav class="pagination">
+
+    {% if page > 1 %}
+    <a href="{{ url_for('index', q=q, page=1) }}">
+        «
+    </a>
+
+    <a href="{{ url_for('index', q=q, page=page-1) }}">
+        ‹
+    </a>
+    {% endif %}
+
+    {% for p in range(
+        [1, page-2]|max,
+        [total_pages+1, page+3]|min
+    ) %}
+
+        {% if p == page %}
+        <span class="current-page">{{ p }}</span>
+        {% else %}
+        <a href="{{ url_for('index', q=q, page=p) }}">
+            {{ p }}
+        </a>
+        {% endif %}
+
+    {% endfor %}
+
+    {% if page < total_pages %}
+    <a href="{{ url_for('index', q=q, page=page+1) }}">
+        ›
+    </a>
+
+    <a href="{{ url_for('index', q=q, page=total_pages) }}">
+        »
+    </a>
+    {% endif %}
+
+</nav>
+
+<div class="page-info">
+    {{ page }} / {{ total_pages }} ページ
+</div>
+{% endif %}
+
+
+
+<footer>My English Notes</footer>
+
+</main>
+
+<script>
+function speak(button) {
+    if (!("speechSynthesis" in window)) {
+        alert("音声読み上げに対応していません。");
+        return;
+    }
+
+    speechSynthesis.cancel();
+
+    const utterance = new SpeechSynthesisUtterance(
+        button.dataset.sentence
+    );
+
+    utterance.lang = "en-US";
+    utterance.rate = 0.9;
+
+    speechSynthesis.speak(utterance);
+}
+
+function toggleEdit(id) {
+    const panel = document.getElementById("edit-" + id);
+    panel.hidden = !panel.hidden;
+}
+
+// 登録・削除時のスクロール位置保持
+document.querySelectorAll("form").forEach(form => {
+    if (form.method.toLowerCase() === "post") {
+        form.addEventListener("submit", () => {
+            sessionStorage.setItem(
+                "notes-scroll", window.scrollY
+            );
+        });
+    }
+});
+
+window.addEventListener("load", () => {
+    const position = sessionStorage.getItem("notes-scroll");
+    sessionStorage.removeItem("notes-scroll");
+
+    if (position !== null && !location.hash) {
+        window.scrollTo(0, Number(position));
+    }
+});
+window.addEventListener("load", () => {
+    if (location.hash) {
+        const target = document.getElementById(
+            location.hash.slice(1)
+        );
+
+        if (target && target.tagName === "DETAILS") {
+            target.open = true;
+            target.scrollIntoView({ block: "start" });
+        }
+    }
+});
+// 英文の詳細表示・簡易表示
+function setAllNotes(open) {
+    localStorage.setItem(
+        'englishNotesDetailMode',
+        open ? 'open' : 'closed'
+    );
+
+    document.querySelectorAll('.note-details')
+        .forEach(details => {
+            details.open = open;
+        });
+}
+
+// 詳細表示・簡易表示の復元
+document.addEventListener('DOMContentLoaded', function() {
+
+    const mode = localStorage.getItem(
+        'englishNotesDetailMode'
+    );
+
+    if (mode === 'open') {
+        setAllNotes(true);
+    } else {
+        setAllNotes(false);
+    }
+
+});
+</script>
+
+</body>
+</html>
