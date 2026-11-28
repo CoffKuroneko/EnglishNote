@@ -202,3 +202,17 @@ footer {
     font-size: 13px;
     margin-bottom: 24px;
 }
+
+/* 英文カードの余白を統一 */
+.card.note-details {
+    padding: 10px;
+    margin: 10;
+}
+
+/* 英文タイトルの余白・改行を調整 */
+.note-details > summary.sentence {
+    margin: 0;
+    padding: 0;
+    white-space: normal;
+}
+
